@@ -34,8 +34,8 @@ from pydantic import BaseModel, Field
 import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-POLICY_DIR = Path(os.getenv("POLICY_DIR", ROOT / "data" / "policies"))
+ROOT = Path(__file__).resolve().parent
+POLICY_DIR = Path(os.getenv("POLICY_DIR", ROOT / "data"))
 DB_PATH = Path(os.getenv("SQLITE_PATH", ROOT / "data" / "hr.db"))
 DATABASE_URL = os.getenv("DATABASE_URL", "")  # postgres://... enables the Postgres path
 VECTOR_DIM = int(os.getenv("VECTOR_DIM", "512"))
