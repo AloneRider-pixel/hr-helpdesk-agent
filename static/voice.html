@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>HR/IT Helpdesk Agent - voice</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; max-width: 780px; margin: 40px auto; padding: 0 16px; line-height: 1.5; }
+  h1 { font-size: 1.4rem; }
+  button { font-size: 1rem; padding: 10px 16px; border-radius: 8px; border: 1px solid #888; cursor: pointer; }
+  #mic.listening { background: #d33; color: #fff; border-color: #d33; }
+  #answer { margin-top: 20px; padding: 16px; border: 1px solid #888; border-radius: 10px; min-height: 60px; white-space: pre-wrap; }
+  .sources { font-size: .85rem; opacity: .8; margin-top: 10px; }
+  input[type=text] { width: 100%; padding: 10px; font-size: 1rem; border-radius: 8px; border: 1px solid #888; }
+  .row { display: flex; gap: 10px; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <h1>HR/IT helpdesk agent</h1>
+  <p>Ask by speaking (Chrome or Edge), or type. Answers are spoken back and always cite a policy section or an HR record.</p>
+
+  <div class="row">
+    <button id="mic">🎙️ Hold to speak</button>
+    <button id="stop" hidden>■ Stop</button>
+  </div>
+
+  <div class="row">
+    <input id="q" type="text" placeholder="e.g. how many leave days does E102 have left?" />
+    <button id="send">Ask</button>
+  </div>
+
+  <div id="answer" aria-live="polite">Your answer will appear here.</div>
+  <div class="sources" id="sources"></div>
+
+<script>
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micBtn = document.getElementById('mic');
+const stopBtn = document.getElementById('stop');
+const answerEl = document.getElementById('answer');
+const sourcesEl = document.getElementById('sources');
+const qEl = document.getElementById('q');
+
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'en-IN';
+  u.rate = 1.02;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+}
+
+async function ask(question) {
+  answerEl.textContent = 'Thinking…';
+  sourcesEl.textContent = '';
+  try {
+    const res = await fetch('/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question })
+    });
+    const data = await res.json();
+    answerEl.textContent = data.answer;
+    sourcesEl.textContent = data.citations && data.citations.length
+      ? 'Sources: ' + data.citations.join(' · ')
+      : (data.refused ? '(refused: ' + data.reason + ')' : '');
+    speak(data.answer);
+  } catch (err) {
+    answerEl.textContent = 'Request failed: ' + err;
+  }
+}
+
+document.getElementById('send').onclick = () => { if (qEl.value.trim()) ask(qEl.value.trim()); };
+qEl.addEventListener('keydown', (e) => { if (e.key === 'Enter' && qEl.value.trim()) ask(qEl.value.trim()); });
+
+if (!SR) {
+  micBtn.disabled = true;
+  micBtn.textContent = '🎙️ (speech input needs Chrome or Edge)';
+} else {
+  let rec = null;
+  micBtn.onclick = () => {
+    rec = new SR();
+    rec.lang = 'en-IN';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    micBtn.classList.add('listening');
+    micBtn.textContent = '🎙️ Listening…';
+    stopBtn.hidden = false;
+    rec.onresult = (e) => {
+      const text = e.results[0][0].transcript;
+      qEl.value = text;
+      ask(text);
+    };
+    rec.onerror = (e) => { answerEl.textContent = 'Speech error: ' + e.error; };
+    rec.onend = () => {
+      micBtn.classList.remove('listening');
+      micBtn.textContent = '🎙️ Hold to speak';
+      stopBtn.hidden = true;
+    };
+    rec.start();
+  };
+  stopBtn.onclick = () => rec && rec.stop();
+}
+</script>
+</body>
+</html>
