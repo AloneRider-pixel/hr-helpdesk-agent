@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.env
+data/hr.db
+.pytest_cache/
+eval/results.json
